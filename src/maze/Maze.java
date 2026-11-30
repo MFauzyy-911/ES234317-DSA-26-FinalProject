@@ -56,6 +56,5 @@ public final class Maze {
             new Cell(p.row(), p.col() + 1)
         );
         return result.stream().filter(this::open).toList();
-        return List.of();
     }
 }
