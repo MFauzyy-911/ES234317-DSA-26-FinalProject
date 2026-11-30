@@ -51,7 +51,7 @@ Agar tidak mengedit file inti secara bersamaan, tugas dibagi berdasarkan modul p
    ```
    Jika muncul conflict, selesaikan di komputer sendiri dan jangan di GitHub. Tanyakan ke grup jika ragu.
 5. **Gunakan Pull Request (PR) untuk menggabungkan kode:**
-   - Setelah selesai, lakukan `git push origin nama-branch-kamu`, lalu buat Pull Request ke branch `main` milik **repo PashaHiro**.
+   - Setelah selesai, lakukan `git push origin nama-branch-kamu`, lalu buat Pull Request ke branch `main` milik **repo kelompok (`MFauzyy-911/ES234317-DSA-26-FinalProject`)**.
    - Pastikan **base repository** mengarah ke **repo kelompok**, bukan ke repo asli dosen (cakshon).
    - **Minimal 1 anggota lain wajib me-review** sebelum klik **Merge**.
    - Penulis PR tidak boleh meng-merge PR miliknya tanpa persetujuan reviewer.
