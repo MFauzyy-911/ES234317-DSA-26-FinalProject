@@ -1,6 +1,6 @@
 # 📜 Peraturan & Alur Kerja Tim — Maze Escape (ES234317)
 
-Dokumen ini berisi aturan kolaborasi Git dan pembagian tugas agar pengerjaan Final Project berjalan lancar tanpa *code conflict*.
+Dokumen ini berisi aturan kolaborasi Git dan pembagian tugas agar pengerjaan Final Project berjalan lancar tanpa _code conflict_.
 
 ---
 
@@ -8,17 +8,17 @@ Dokumen ini berisi aturan kolaborasi Git dan pembagian tugas agar pengerjaan Fin
 
 Agar tidak mengedit file inti secara bersamaan, tugas dibagi berdasarkan modul pada spesifikasi:
 
-| Anggota | Nama | Task | File | Tanggung jawab |
-|---|---|---|---|---|
-| 1 | _(isi nama)_ | **A** | `Maze.java` | `Maze.neighbours`: logika tetangga/jalur sah pada grid |
-| 2 | _(isi nama)_ | **B** | `GameState.java` | `GameState.move`: perpindahan pemain & penghitung langkah |
-| 3 | _(isi nama)_ | **C** | `BfsFinder.java` | `BfsFinder.path`: algoritma BFS untuk hint / jalur terpendek |
-| Semua | — | **D** | (menyesuaikan) | Satu fitur tambahan, dikerjakan bersama setelah Task A, B, dan C lulus uji |
+| Anggota | Nama                            | Task  | File             | Tanggung jawab                                                             |
+| ------- | ------------------------------- | ----- | ---------------- | -------------------------------------------------------------------------- |
+| 1       | _Jonathan J. S. Pamunsu_        | **A** | `Maze.java`      | `Maze.neighbours`: logika tetangga/jalur sah pada grid                     |
+| 2       | _Muhammad Fauzy Setia Nugraha_  | **B** | `GameState.java` | `GameState.move`: perpindahan pemain & penghitung langkah                  |
+| 3       | _I Made Agastya Dwiva Kriswana_ | **C** | `BfsFinder.java` | `BfsFinder.path`: algoritma BFS untuk hint / jalur terpendek               |
+| Semua   | —                               | **D** | (menyesuaikan)   | Satu fitur tambahan, dikerjakan bersama setelah Task A, B, dan C lulus uji |
 
 ### Urutan ketergantungan
 
 - **Task C bergantung pada Task A**, karena BFS memanggil `Maze.neighbours`. Task B juga memakai `neighbours` untuk memvalidasi langkah.
-- Karena itu urutan *merge* ke `main` adalah **A → B → C → D**.
+- Karena itu urutan _merge_ ke `main` adalah **A → B → C → D**.
 - Anggota 2 dan 3 boleh mulai mengerjakan logikanya lebih dulu, tetapi baru bisa lulus `Checks milestones` penuh setelah Task A masuk ke `main`. Setelah A di-merge, ambil perubahan terbaru (lihat bagian 2, langkah 4).
 - Pengecekan `milestones` memeriksa A dan B lebih dulu sebelum sampai ke bagian BFS.
 
@@ -29,12 +29,12 @@ Agar tidak mengedit file inti secara bersamaan, tugas dibagi berdasarkan modul p
 1. **DILARANG push langsung ke branch `main`.** Branch `main` hanya berisi kode yang sudah jadi dan bebas error.
 2. **Buat branch baru untuk setiap tugas.** Format nama branch:
 
-   | Tugas | Nama branch |
-   |---|---|
-   | Task A | `task-a-maze` |
+   | Tugas  | Nama branch        |
+   | ------ | ------------------ |
+   | Task A | `task-a-maze`      |
    | Task B | `task-b-gamestate` |
-   | Task C | `task-c-bfs` |
-   | Task D | `fitur-tambahan` |
+   | Task C | `task-c-bfs`       |
+   | Task D | `fitur-tambahan`   |
 
 3. **Selalu pull sebelum mulai ngoding:**
    ```bash
@@ -111,12 +111,12 @@ Tulis hasilnya (lolos / bagian yang gagal) di deskripsi PR.
 
 Gunakan pesan commit yang jelas agar mudah dilacak:
 
-| Awalan | Kegunaan | Contoh |
-|---|---|---|
-| `feat:` | fitur / implementasi baru | `feat: implementasi Maze.neighbours` |
-| `fix:` | perbaikan bug | `fix: perbaiki batas grid pada GameState.move` |
-| `test:` | menambah / mengubah test | `test: tambah test case BFS di Checks.java` |
-| `docs:` | dokumentasi | `docs: update sources.txt dan panduan` |
+| Awalan  | Kegunaan                  | Contoh                                         |
+| ------- | ------------------------- | ---------------------------------------------- |
+| `feat:` | fitur / implementasi baru | `feat: implementasi Maze.neighbours`           |
+| `fix:`  | perbaikan bug             | `fix: perbaiki batas grid pada GameState.move` |
+| `test:` | menambah / mengubah test  | `test: tambah test case BFS di Checks.java`    |
+| `docs:` | dokumentasi               | `docs: update sources.txt dan panduan`         |
 
 Satu commit sebaiknya berisi satu perubahan yang utuh. Hindari pesan seperti `update` atau `fix bug`.
 
@@ -134,9 +134,9 @@ Agar penilaian "Team delivery" aman, siapkan hal berikut sebelum batas waktu:
 
 ### Log kontribusi
 
-| Anggota | Task / bagian | Test yang menjaga bagian ini | Catatan |
-|---|---|---|---|
-| _(nama 1)_ | Task A, `Maze.neighbours` | | |
-| _(nama 2)_ | Task B, `GameState.move` | | |
-| _(nama 3)_ | Task C, `BfsFinder.path` | | |
-| Semua | Task D, fitur tambahan + playtest | | |
+| Anggota    | Task / bagian                     | Test yang menjaga bagian ini | Catatan |
+| ---------- | --------------------------------- | ---------------------------- | ------- |
+| _(nama 1)_ | Task A, `Maze.neighbours`         |                              |         |
+| _(nama 2)_ | Task B, `GameState.move`          |                              |         |
+| _(nama 3)_ | Task C, `BfsFinder.path`          |                              |         |
+| Semua      | Task D, fitur tambahan + playtest |                              |         |
