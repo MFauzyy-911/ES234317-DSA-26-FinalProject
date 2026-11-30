@@ -49,6 +49,13 @@ public final class Maze {
     /** Legal destinations one move from an open cell. */
     public List<Cell> neighbours(Cell p) {
         // TODO A: choose a fixed direction order, filter via open(), and document it.
+        List<Cell> result = List.of(
+            new Cell(p.row() - 1, p.col()),
+            new Cell(p.row() + 1, p.col()),
+            new Cell(p.row(), p.col() - 1),
+            new Cell(p.row(), p.col() + 1)
+        );
+        return result.stream().filter(this::open).toList();
         return List.of();
     }
 }
