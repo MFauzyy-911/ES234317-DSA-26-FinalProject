@@ -46,9 +46,12 @@ public final class Maze {
                 && rows.get(p.row()).charAt(p.col()) != '#';
     }
 
-    /** Legal destinations one move from an open cell. */
+    /**
+    * Legal destinations one move from an open cell.
+    * Fixed order: UP, DOWN, LEFT, RIGHT. A wall or out-of-bounds origin has no
+    * neighbours. Because open() is symmetric, every edge works in both directions.
+    */
     public List<Cell> neighbours(Cell p) {
-        // TODO A: choose a fixed direction order, filter via open(), and document it.
         if (!open(p)) { 
             return List.of(); 
         }
