@@ -22,6 +22,14 @@ public final class MazeApp extends JPanel {
     private final JLabel statusLabel = new JLabel("Bimbing pemain menuju pintu keluar!", SwingConstants.CENTER);
     private Cell hint;
 
+    
+    private Cell fxFrom, fxTo;
+    private int fxFrame = -1;
+    private Timer fxTimer;
+    private static final Color PORTAL_1 = new Color(124, 58, 237);
+    private static final Color PORTAL_2 = new Color(167, 139, 250);
+    private static final Color PORTAL_3 = new Color(221, 214, 254);
+
     private static final Color BG_DARK = new Color(24, 28, 36);
     private static final Color PANEL_BG = new Color(34, 40, 52);
     private static final Color WALL_COLOR = new Color(45, 52, 66);
@@ -93,6 +101,8 @@ public final class MazeApp extends JPanel {
 
         JButton reset = createStyledButton("🔄 Restart", new Color(239, 68, 68));
         reset.addActionListener(e -> {
+            if (fxTimer != null) fxTimer.stop();
+            fxFrom = null; fxTo = null; fxFrame = -1;
             game.reset();
             hint = null;
             draw("Game di-restart. Selamat bermain!");
@@ -136,8 +146,11 @@ public final class MazeApp extends JPanel {
                     draw("🏆 Sudah mencapai pintu keluar! Tekan Restart untuk main lagi.");
                     return;
                 }
+                Cell before = game.player();
                 boolean moved = game.move(dr, dc);
                 if (moved) hint = null;
+                if (game.won()) Sound.win(); else if (moved) Sound.step(); else Sound.bump();
+                if (moved) startTeleport(before, game.player());
                 draw(game.won() ? "🎉 Selamat! Kamu berhasil keluar!" : moved ? "Terus melangkah..." : "⚠️ Menabrak tembok!");
             }
         };
@@ -149,6 +162,37 @@ public final class MazeApp extends JPanel {
         getActionMap().put(key, action);
     }
 
+        private void startTeleport(Cell from, Cell to) {
+        if (fxTimer != null) fxTimer.stop();
+        fxFrom = from;
+        fxTo = to;
+        fxFrame = 0;
+        fxTimer = new Timer(80, e -> {
+            fxFrame++;
+            if (fxFrame >= 3) {
+                fxTimer.stop();
+                fxFrom = null;
+                fxTo = null;
+                fxFrame = -1;
+            }
+            draw(statusLabel.getText());
+        });
+        fxTimer.start();
+    }
+
+    private void applyTeleportEffect() {
+        if (fxFrom == null || fxTo == null) return;
+        JLabel a = tiles[fxFrom.row()][fxFrom.col()];
+        JLabel b = tiles[fxTo.row()][fxTo.col()];
+        Color[] colors = { PORTAL_1, PORTAL_2, PORTAL_3 };
+        Color c = colors[Math.min(fxFrame, 2)];
+        a.setText(fxFrame == 0 ? "🌀" : "✨");
+        a.setBackground(c);
+        a.setForeground(Color.WHITE);
+        b.setText(fxFrame == 0 ? "🌀" : fxFrame == 1 ? "✨" : "🧍");
+        b.setBackground(c);
+        b.setForeground(Color.WHITE);
+    }
     private void showHint() {
         if (game.won()) {
             draw("🏆 Sudah berada di pintu keluar.");
@@ -197,6 +241,9 @@ public final class MazeApp extends JPanel {
                 }
             }
         }
+        applyTeleportEffect();
+        movesLabel.setText(String.valueOf(game.moves()));
+        statusLabel.setText(feedback);
         movesLabel.setText(String.valueOf(game.moves()));
         statusLabel.setText(feedback);
     }
