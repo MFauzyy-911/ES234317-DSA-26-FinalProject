@@ -26,7 +26,6 @@ public final class GameState {
 
     /** Return true only when the move is applied. */
     public boolean move(int dr, int dc) {
-        // TODO B: allow one legal orthogonal step before victory. Count it once.
         if (won()) return false;
         if (Math.abs(dr) + Math.abs(dc) != 1) return false;
         Cell destination = player.offset(dr, dc);
