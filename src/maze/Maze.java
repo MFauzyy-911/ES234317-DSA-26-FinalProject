@@ -49,12 +49,28 @@ public final class Maze {
     /** Legal destinations one move from an open cell. */
     public List<Cell> neighbours(Cell p) {
         // TODO A: choose a fixed direction order, filter via open(), and document it.
-        List<Cell> result = List.of(
-            new Cell(p.row() - 1, p.col()),
-            new Cell(p.row() + 1, p.col()),
-            new Cell(p.row(), p.col() - 1),
-            new Cell(p.row(), p.col() + 1)
-        );
-        return result.stream().filter(this::open).toList();
+        if (!open(p)) { 
+            return List.of(); 
+        }
+
+        List<Cell> result = new java.util.ArrayList<>();
+
+        Cell top = new Cell(p.row() - 1, p.col());
+        if (open(top)) {
+            result.add(top);
+        }
+        Cell bottom = new Cell(p.row() + 1, p.col());
+        if (open(bottom)) {
+            result.add(bottom);
+        }
+        Cell left = new Cell(p.row(), p.col() - 1);
+        if (open(left)) {
+            result.add(left);
+        }
+        Cell right = new Cell(p.row(), p.col() + 1);
+        if (open(right)) {
+            result.add(right);
+        }
+        return result;
     }
 }
