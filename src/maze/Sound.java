@@ -9,7 +9,9 @@ public final class Sound {
 
     public static void step() { play("Sound/mixkit-sci-fi-positive-notification-266.wav"); }
     public static void bump() { play("Sound/mixkit-electronic-retro-block-hit-2185.wav"); }
-    public static void win()  { play("Sound/mixkit-casino-bling-achievement-2067.wav"); }
+    public static void win()  { play("Sound/mixkit-casino-bling-achievement-2067.wav");}
+    public static void hint() { play("Sound/shooting-star-hint.wav"); }
+    
 
     /** Putar file WAV. Kalau file tidak ada atau gagal, game tetap jalan tanpa suara. */
     private static void play(String path) {
