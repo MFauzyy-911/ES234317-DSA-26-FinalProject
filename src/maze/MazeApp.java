@@ -10,11 +10,14 @@ import javax.swing.border.LineBorder;
 
 public final class MazeApp extends JPanel {
     static final Maze DEMO = new Maze(
-        "S..#...",
-        ".#.#.#.",
-        "...#.#.",
-        ".#...#E",
-        "......."
+        "S..###.#",
+        "##.#....",
+        "...#.##.",
+        ".#....#.",
+        "##.#.##.",
+        "...#..#E",
+        ".###.###",
+        "........"
     );
 
     private final GameState game;
