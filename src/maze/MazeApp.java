@@ -2,6 +2,7 @@ package maze;
 
 import java.awt.*;
 import java.awt.event.ActionEvent;
+import java.awt.geom.*;
 import java.util.List;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -18,17 +19,30 @@ public final class MazeApp extends JPanel {
 
     private final GameState game;
     private final JLabel[][] tiles;
+    private final GridPanel grid;
     private final JLabel movesLabel = new JLabel("0", SwingConstants.CENTER);
     private final JLabel statusLabel = new JLabel("Bimbing pemain menuju pintu keluar!", SwingConstants.CENTER);
-    private Cell hint;
 
-    
+    // efek teleport
     private Cell fxFrom, fxTo;
     private int fxFrame = -1;
     private Timer fxTimer;
     private static final Color PORTAL_1 = new Color(124, 58, 237);
     private static final Color PORTAL_2 = new Color(167, 139, 250);
     private static final Color PORTAL_3 = new Color(221, 214, 254);
+
+    // hint cahaya (halus, digambar di atas grid)
+    private static final double HINT_SPEED = 6.0;       // kecepatan cahaya (petak/detik)
+    private static final int HINT_SAMPLES = 12;         // jumlah bola cahaya pada ekor
+    private static final double HINT_SPACING = 0.28;    // jarak antar bola (petak)
+    private List<Cell> hintRoute = List.of();
+    private double hintHead = -1;
+    private long hintLastNanos;
+    private Timer hintTimer;
+
+    private static final int MAX_HINTS = 2;   // batas pemakaian hint
+    private int hintsLeft = MAX_HINTS;
+    private JButton hintButton;
 
     private static final Color BG_DARK = new Color(24, 28, 36);
     private static final Color PANEL_BG = new Color(34, 40, 52);
@@ -37,7 +51,6 @@ public final class MazeApp extends JPanel {
     private static final Color PLAYER_COLOR = new Color(0, 180, 216);
     private static final Color EXIT_COLOR = new Color(46, 196, 182);
     private static final Color START_COLOR = new Color(144, 224, 239);
-    private static final Color HINT_COLOR = new Color(255, 191, 0);
     private static final Color TEXT_PRIMARY = new Color(220, 230, 242);
     private static final Color TEXT_SECONDARY = new Color(170, 185, 200);
     private static final Color BORDER_SUBTLE = new Color(200, 210, 220, 40);
@@ -51,7 +64,7 @@ public final class MazeApp extends JPanel {
         Maze maze = game.maze();
         tiles = new JLabel[maze.height()][maze.width()];
 
-        JPanel grid = new JPanel(new GridLayout(maze.height(), maze.width(), 4, 4));
+        grid = new GridPanel(maze.height(), maze.width());
         grid.setBackground(BG_DARK);
         for (int r = 0; r < maze.height(); r++) {
             for (int c = 0; c < maze.width(); c++) {
@@ -95,16 +108,18 @@ public final class MazeApp extends JPanel {
         direction(controlBar, "◀ Kiri", "LEFT", 0, -1);
         direction(controlBar, "▶ Kanan", "RIGHT", 0, 1);
 
-        JButton ask = createStyledButton("💡 Hint", new Color(245, 158, 11));
-        ask.addActionListener(e -> showHint());
-        controlBar.add(ask);
+        hintButton = createStyledButton("💡 Hint (" + hintsLeft + ")", new Color(245, 158, 11));
+        hintButton.addActionListener(e -> showHint());
+        controlBar.add(hintButton);
 
         JButton reset = createStyledButton("🔄 Restart", new Color(239, 68, 68));
         reset.addActionListener(e -> {
             if (fxTimer != null) fxTimer.stop();
             fxFrom = null; fxTo = null; fxFrame = -1;
+            stopHint();
             game.reset();
-            hint = null;
+            hintsLeft = MAX_HINTS;
+            updateHintButton();
             draw("Game di-restart. Selamat bermain!");
         });
         controlBar.add(reset);
@@ -128,6 +143,22 @@ public final class MazeApp extends JPanel {
         draw("Gunakan Tombol Panah Keyboard atau tombol UI untuk mencapai Exit (🏁)!");
     }
 
+    /** Grid petak yang juga menggambar cahaya hint di atas semua petak. */
+    private final class GridPanel extends JPanel {
+        GridPanel(int rows, int cols) {
+            super(new GridLayout(rows, cols, 4, 4));
+        }
+
+        @Override
+        protected void paintChildren(Graphics g) {
+            super.paintChildren(g);
+            Graphics2D g2 = (Graphics2D) g.create();
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            paintHint(g2);
+            g2.dispose();
+        }
+    }
+
     private JButton createStyledButton(String text, Color bg) {
         JButton btn = new JButton(text);
         btn.setFont(new Font("SansSerif", Font.BOLD, 13));
@@ -148,7 +179,7 @@ public final class MazeApp extends JPanel {
                 }
                 Cell before = game.player();
                 boolean moved = game.move(dr, dc);
-                if (moved) hint = null;
+                if (moved) stopHint();
                 if (game.won()) Sound.win(); else if (moved) Sound.step(); else Sound.bump();
                 if (moved) startTeleport(before, game.player());
                 draw(game.won() ? "🎉 Selamat! Kamu berhasil keluar!" : moved ? "Terus melangkah..." : "⚠️ Menabrak tembok!");
@@ -162,7 +193,7 @@ public final class MazeApp extends JPanel {
         getActionMap().put(key, action);
     }
 
-        private void startTeleport(Cell from, Cell to) {
+    private void startTeleport(Cell from, Cell to) {
         if (fxTimer != null) fxTimer.stop();
         fxFrom = from;
         fxTo = to;
@@ -193,19 +224,104 @@ public final class MazeApp extends JPanel {
         b.setBackground(c);
         b.setForeground(Color.WHITE);
     }
+
     private void showHint() {
         if (game.won()) {
             draw("🏆 Sudah berada di pintu keluar.");
             return;
         }
+        if (hintRunning()) return;   // cahaya masih berjalan
+        if (hintsLeft <= 0) {
+            draw("🚫 Jatah hint sudah habis!");
+            return;
+        }
         try {
             List<Cell> route = game.route();
-            hint = route.size() > 1 ? route.get(1) : null;
-            draw(hint == null ? "Tidak ada jalur ke keluar." : "Coba ubin yang ditandai +");
+            if (route.size() < 2) {
+                draw("Tidak ada jalur ke keluar.");
+                return;
+            }
+            hintsLeft--;
+            updateHintButton();
+            Sound.hint();
+            startHint(route);
+            draw("💡 Perhatikan cahayanya, lalu hapalkan jalurnya! Sisa hint: " + hintsLeft);
         } catch (UnsupportedOperationException unfinished) {
             draw(unfinished.getMessage());
         }
     }
+
+    private void updateHintButton() {
+        hintButton.setText("💡 Hint (" + hintsLeft + ")");
+        hintButton.setEnabled(hintsLeft > 0);
+    }
+
+    // ===== Hint cahaya halus =====
+
+    private boolean hintRunning() { return hintHead >= 0; }
+
+    private void startHint(List<Cell> route) {
+        stopHint();
+        hintRoute = route;
+        hintHead = 0;
+        hintLastNanos = System.nanoTime();
+        hintTimer = new Timer(16, e -> {
+            long now = System.nanoTime();
+            double dt = Math.min(0.05, (now - hintLastNanos) / 1e9);
+            hintLastNanos = now;
+            hintHead += HINT_SPEED * dt;
+            if (hintHead - (HINT_SAMPLES - 1) * HINT_SPACING > hintRoute.size() - 1) {
+                stopHint();
+                draw("Cahaya padam. Ingat jalurnya!");
+            } else {
+                grid.repaint();
+            }
+        });
+        hintTimer.start();
+    }
+
+    private void stopHint() {
+        if (hintTimer != null) hintTimer.stop();
+        hintRoute = List.of();
+        hintHead = -1;
+        grid.repaint();
+    }
+
+    private Point2D tileCenter(Cell c) {
+        Rectangle b = tiles[c.row()][c.col()].getBounds();
+        return new Point2D.Double(b.getCenterX(), b.getCenterY());
+    }
+
+    private Point2D routePoint(double idx) {
+        int n = hintRoute.size();
+        int i = (int) Math.floor(idx);
+        double f = idx - i;
+        Point2D a = tileCenter(hintRoute.get(Math.min(i, n - 1)));
+        Point2D b = tileCenter(hintRoute.get(Math.min(i + 1, n - 1)));
+        return new Point2D.Double(a.getX() + (b.getX() - a.getX()) * f,
+                                  a.getY() + (b.getY() - a.getY()) * f);
+    }
+
+    private void paintHint(Graphics2D g) {
+        if (hintHead < 0 || hintRoute.isEmpty()) return;
+        int n = hintRoute.size();
+        double cell = tiles[0][0].getWidth();
+        for (int s = HINT_SAMPLES - 1; s >= 0; s--) {
+            double idx = hintHead - s * HINT_SPACING;
+            if (idx < 0 || idx > n - 1) continue;
+            Point2D pt = routePoint(idx);
+            double f = 1.0 - (double) s / HINT_SAMPLES;
+            double r = cell * (0.10 + 0.26 * f);
+            g.setPaint(new RadialGradientPaint(pt, (float) (r * 2),
+                    new float[]{0f, 1f},
+                    new Color[]{new Color(255, 214, 90, (int) (210 * f)), new Color(255, 190, 40, 0)}));
+            g.fill(new Ellipse2D.Double(pt.getX() - r * 2, pt.getY() - r * 2, r * 4, r * 4));
+            g.setColor(new Color(255, 250, 215, (int) (255 * f)));
+            g.fill(new Ellipse2D.Double(pt.getX() - r * 0.45, pt.getY() - r * 0.45, r * 0.9, r * 0.9));
+        }
+    }
+
+    // ===== Gambar papan =====
 
     private void draw(String feedback) {
         Maze maze = game.maze();
@@ -214,7 +330,6 @@ public final class MazeApp extends JPanel {
                 Cell p = new Cell(r, c);
                 JLabel tile = tiles[r][c];
                 String mark = p.equals(game.player()) ? "🧍" :
-                              p.equals(hint) ? "+" :
                               p.equals(maze.exit()) ? "🏁" :
                               p.equals(maze.start()) ? "🟢" :
                               maze.open(p) ? "" : "#";
@@ -223,9 +338,6 @@ public final class MazeApp extends JPanel {
                 if (p.equals(game.player())) {
                     tile.setBackground(PLAYER_COLOR);
                     tile.setForeground(Color.WHITE);
-                } else if (p.equals(hint)) {
-                    tile.setBackground(HINT_COLOR);
-                    tile.setForeground(Color.BLACK);
                 } else if (p.equals(maze.exit())) {
                     tile.setBackground(EXIT_COLOR);
                     tile.setForeground(Color.WHITE);
@@ -242,8 +354,6 @@ public final class MazeApp extends JPanel {
             }
         }
         applyTeleportEffect();
-        movesLabel.setText(String.valueOf(game.moves()));
-        statusLabel.setText(feedback);
         movesLabel.setText(String.valueOf(game.moves()));
         statusLabel.setText(feedback);
     }
