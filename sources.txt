@@ -8,3 +8,6 @@ test/maze/Checks.java
 src/maze/Sound.java
 src/maze/MazeGenerator.java
 src/maze/ScoreTracker.java
+src/maze/Ship.java
+src/maze/Battle.java
+src/maze/Theme.java
