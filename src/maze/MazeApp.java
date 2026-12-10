@@ -147,7 +147,7 @@ public final class MazeApp extends JPanel {
                     board.startMove(before, game.player(), dr, dc, () -> {
                         if (game.won()) {
                             Sound.win();
-                            draw("🎉 Selamat! Pesawatmu mendarat! Tekan 🌌 Level Baru untuk lanjut.");
+                            draw("🎉 Selamat! Pesawatmu mendarat! " + game.tracker().summary() + " Tekan 🌌 Level Baru untuk lanjut.");
                         }
                     });
                     Sound.step();
@@ -219,6 +219,7 @@ public final class MazeApp extends JPanel {
         movesLabel.setText(String.valueOf(game.moves()));
         levelLabel.setText(String.valueOf(level));
         statusLabel.setText(feedback);
+        movesLabel.setText(game.moves() + " / " + game.tracker().minPossibleMoves() + " min");
         board.repaint();
     }
 
