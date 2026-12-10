@@ -20,9 +20,16 @@ public final class MazeApp extends JPanel {
         "........"
     );
 
-    private final GameState game;
+    private GameState game;
+    private final MazeGenerator generator = new MazeGenerator();
+    private int level = 1;
+    private final JLabel levelLabel = new JLabel("1", SwingConstants.CENTER);
     private final SpaceBoard board;
     private final JLabel movesLabel = new JLabel("0", SwingConstants.CENTER);
+    private static final int MAX_HINTS = 2;
+    private int hintsLeft = MAX_HINTS;
+    private JButton hintButton;
+
     private final JLabel statusLabel = new JLabel("Bimbing pesawat menuju planet tujuan!", SwingConstants.CENTER);
 
     private static final Color BG_DARK = new Color(8, 10, 24);
@@ -53,6 +60,14 @@ public final class MazeApp extends JPanel {
         movesTitle.setForeground(TEXT_SECONDARY);
         movesLabel.setFont(new Font("SansSerif", Font.BOLD, 18));
         movesLabel.setForeground(new Color(0, 212, 255));
+        JLabel levelTitle = new JLabel("Level:");
+        levelTitle.setFont(new Font("SansSerif", Font.PLAIN, 14));
+        levelTitle.setForeground(TEXT_SECONDARY);
+        levelLabel.setFont(new Font("SansSerif", Font.BOLD, 18));
+        levelLabel.setForeground(new Color(167, 139, 250));
+        movesCard.add(levelTitle);
+        movesCard.add(levelLabel);
+        movesCard.add(Box.createHorizontalStrut(10));
         movesCard.add(movesTitle);
         movesCard.add(movesLabel);
 
@@ -68,17 +83,24 @@ public final class MazeApp extends JPanel {
         direction(controlBar, "◀ Kiri", "LEFT", 0, -1);
         direction(controlBar, "▶ Kanan", "RIGHT", 0, 1);
 
-        JButton ask = createStyledButton("💡 Hint", new Color(245, 158, 11));
-        ask.addActionListener(e -> showHint());
-        controlBar.add(ask);
+        hintButton = createStyledButton("", new Color(245, 158, 11));
+        hintButton.addActionListener(e -> showHint());
+        updateHintButton();
+        controlBar.add(hintButton);
 
         JButton reset = createStyledButton("🔄 Restart", new Color(239, 68, 68));
         reset.addActionListener(e -> {
             game.reset();
             board.reset();
+            hintsLeft = MAX_HINTS;
+            updateHintButton();
             draw("Game di-restart. Selamat terbang!");
         });
         controlBar.add(reset);
+
+        JButton next = createStyledButton("🌌 Level Baru", new Color(139, 92, 246));
+        next.addActionListener(e -> nextLevel());
+        controlBar.add(next);
 
         JPanel footerBar = new JPanel(new BorderLayout());
         footerBar.setBackground(PANEL_BG);
@@ -121,11 +143,11 @@ public final class MazeApp extends JPanel {
                 Cell before = game.player();
                 boolean moved = game.move(dr, dc);
                 if (moved) {
-                    board.setHint(null);
+                    board.dismissHint();
                     board.startMove(before, game.player(), dr, dc, () -> {
                         if (game.won()) {
                             Sound.win();
-                            draw("🎉 Selamat! Pesawatmu mendarat di planet tujuan!");
+                            draw("🎉 Selamat! Pesawatmu mendarat! Tekan 🌌 Level Baru untuk lanjut.");
                         }
                     });
                     Sound.step();
@@ -145,17 +167,49 @@ public final class MazeApp extends JPanel {
         getActionMap().put(key, action);
     }
 
+    /** Pindah ke level berikutnya dengan peta acak baru (hanya setelah menang). */
+    private void nextLevel() {
+        if (board.isAnimating()) return;
+        if (!game.won()) {
+            draw("🚀 Selesaikan level ini dulu sebelum pindah ke level baru!");
+            return;
+        }
+        level++;
+        game = new GameState(generator.generate(level), new BfsFinder());
+        board.setMaze(game.maze());
+        hintsLeft = MAX_HINTS;
+        updateHintButton();
+        draw("🌌 Level " + level + "! Peta asteroid baru, temukan jalan ke planet tujuan.");
+    }
+
+    private void updateHintButton() {
+        hintButton.setText("💡 Hint (" + hintsLeft + ")");
+        hintButton.setBackground(hintsLeft > 0 ? new Color(245, 158, 11) : new Color(90, 90, 105));
+    }
+
     private void showHint() {
         if (game.won()) {
             draw("🏆 Sudah berada di planet tujuan.");
             return;
         }
+        if (hintsLeft <= 0) {
+            draw("🚫 Hint sudah habis! Tekan Restart untuk mengisi ulang.");
+            return;
+        }
         try {
             List<Cell> route = game.route();
-            Cell hint = route.size() > 1 ? route.get(1) : null;
-            board.setHint(hint);
+            if (route.size() < 2) {
+                board.setHintRoute(null);
+                draw("Tidak ada jalur ke planet tujuan.");
+                return;
+            }
+            board.setHintRoute(route);
+            hintsLeft--;
+            updateHintButton();
             Sound.hint();
-            draw(hint == null ? "Tidak ada jalur ke planet tujuan." : "Terbang ke titik emas yang berkedip");
+            draw(hintsLeft > 0
+                    ? "✨ Ikuti cahaya emas menuju planet tujuan! (sisa hint: " + hintsLeft + ")"
+                    : "✨ Ikuti cahaya emas! Ini hint terakhirmu.");
         } catch (UnsupportedOperationException unfinished) {
             draw(unfinished.getMessage());
         }
@@ -163,6 +217,7 @@ public final class MazeApp extends JPanel {
 
     private void draw(String feedback) {
         movesLabel.setText(String.valueOf(game.moves()));
+        levelLabel.setText(String.valueOf(level));
         statusLabel.setText(feedback);
         board.repaint();
     }
@@ -171,7 +226,8 @@ public final class MazeApp extends JPanel {
         SwingUtilities.invokeLater(() -> {
             JFrame frame = new JFrame("Maze Escape | ES234317");
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            frame.add(new MazeApp(new GameState(DEMO, new BfsFinder())));
+            Maze first = new MazeGenerator().generate(1);
+            frame.add(new MazeApp(new GameState(first, new BfsFinder())));
             frame.pack();
             frame.setLocationByPlatform(true);
             frame.setVisible(true);
@@ -185,30 +241,38 @@ public final class MazeApp extends JPanel {
         private static final long MOVE_NS = 420_000_000L;
         private static final long BUMP_NS = 180_000_000L;
 
-        private final Maze maze;
+        private Maze maze;
         private final long t0 = System.nanoTime();
 
         private final double[][] stars = new double[160][4];
-        private final double[][] rock;
-        private final double[][] craters;
-        private final double[] baseAngle;
-        private final double[] spin;
+        private final Random rnd = new Random(2026);
+        private double[][] rock;
+        private double[][] craters;
+        private double[] baseAngle;
+        private double[] spin;
 
         private boolean animating;
         private Cell animFrom, animTo;
         private long animStart;
         private Runnable onDone;
         private double heading = 0;
-        private Cell hint;
+        private List<Cell> hintRoute;
+        private double[] hintX, hintY, hintLen;   // jalur halus (satuan sel) + panjang kumulatif
+        private double hintTotal;
+        private long hintStart;
+        private long hintFadeStart;
+        private static final long HINT_SEG_NS = 150_000_000L;
+        private static final long HINT_HOLD_NS = 700_000_000L;
+        private static final long HINT_FADE_NS = 1_300_000_000L;
         private long bumpStart;
         private int bumpDr, bumpDc;
 
         SpaceBoard(Maze maze) {
             this.maze = maze;
             setOpaque(true);
-            setPreferredSize(new Dimension(maze.width() * 80, maze.height() * 80));
+            // ukuran papan tetap; ukuran sel menyesuaikan besar peta tiap level
+            setPreferredSize(new Dimension(840, 660));
 
-            Random rnd = new Random(2026);
             for (double[] s : stars) {
                 s[0] = rnd.nextDouble();
                 s[1] = rnd.nextDouble();
@@ -216,6 +280,17 @@ public final class MazeApp extends JPanel {
                 s[3] = rnd.nextDouble() * Math.PI * 2;
             }
 
+            buildRocks();
+
+            Timer timer = new Timer(16, e -> tick());
+            timer.setCoalesce(true);
+            timer.start();
+        }
+
+        boolean isAnimating() { return animating; }
+
+        /** Bentuk acak untuk setiap asteroid (dibuat ulang saat ukuran peta berubah). */
+        private void buildRocks() {
             int n = maze.width() * maze.height();
             rock = new double[n][12];
             craters = new double[n][9];
@@ -231,21 +306,77 @@ public final class MazeApp extends JPanel {
                 baseAngle[i] = rnd.nextDouble() * Math.PI * 2;
                 spin[i] = (rnd.nextDouble() - 0.5) * 0.3;
             }
-
-            Timer timer = new Timer(16, e -> tick());
-            timer.setCoalesce(true);
-            timer.start();
         }
 
-        boolean isAnimating() { return animating; }
+        /** Ganti peta (ukuran tetap sama), tampilan asteroid tetap memakai bentuk acak yang sudah ada. */
+        void setMaze(Maze m) {
+            boolean resized = m.width() * m.height() != maze.width() * maze.height();
+            maze = m;
+            if (resized) buildRocks();
+            reset();
+        }
 
-        void setHint(Cell c) { hint = c; }
+        /** Mulai cahaya penuntun dari posisi pemain sampai planet tujuan. */
+        void setHintRoute(List<Cell> route) {
+            hintRoute = (route == null || route.size() < 2) ? null : List.copyOf(route);
+            hintStart = System.nanoTime();
+            hintFadeStart = 0;
+            if (hintRoute != null) buildSmoothPath();
+        }
+
+        /** Ubah rute kotak-kotak menjadi kurva halus dengan tikungan membulat. */
+        private void buildSmoothPath() {
+            int n = hintRoute.size();
+            double[] px = new double[n], py = new double[n];
+            for (int i = 0; i < n; i++) {
+                px[i] = hintRoute.get(i).col() + 0.5;
+                py[i] = hintRoute.get(i).row() + 0.5;
+            }
+            Path2D path = new Path2D.Double();
+            path.moveTo(px[0], py[0]);
+            for (int i = 1; i < n - 1; i++) {
+                path.lineTo((px[i - 1] + px[i]) / 2, (py[i - 1] + py[i]) / 2);
+                path.quadTo(px[i], py[i], (px[i] + px[i + 1]) / 2, (py[i] + py[i + 1]) / 2);
+            }
+            path.lineTo(px[n - 1], py[n - 1]);
+
+            java.util.List<double[]> pts = new java.util.ArrayList<>();
+            double[] co = new double[6];
+            for (PathIterator it = new FlatteningPathIterator(path.getPathIterator(null), 0.002, 12);
+                 !it.isDone(); it.next()) {
+                it.currentSegment(co);
+                pts.add(new double[]{co[0], co[1]});
+            }
+            int m = pts.size();
+            hintX = new double[m];
+            hintY = new double[m];
+            hintLen = new double[m];
+            for (int i = 0; i < m; i++) {
+                hintX[i] = pts.get(i)[0];
+                hintY[i] = pts.get(i)[1];
+                if (i > 0) hintLen[i] = hintLen[i - 1] + Math.hypot(hintX[i] - hintX[i - 1], hintY[i] - hintY[i - 1]);
+            }
+            hintTotal = hintLen[m - 1];
+        }
+
+        /** Redupkan cahaya dengan halus (dipakai saat pemain bergerak). */
+        void dismissHint() {
+            if (hintRoute == null) return;
+            long now = System.nanoTime();
+            if (hintFadeStart == 0 || hintFadeStart > now) hintFadeStart = now;
+        }
+
+        /** Lama bola melesat: 150 ms per petak, tapi dibatasi 1,2–4 detik agar jalur panjang tidak membosankan. */
+        private long hintTravelNs() {
+            long t = (long) (hintTotal * HINT_SEG_NS);
+            return Math.max(1_200_000_000L, Math.min(4_000_000_000L, t));
+        }
 
         void reset() {
             animating = false;
             onDone = null;
             heading = 0;
-            hint = null;
+            hintRoute = null;
             bumpStart = 0;
         }
 
@@ -315,13 +446,14 @@ public final class MazeApp extends JPanel {
             Cell st = maze.start();
             drawLaunchPad(g, ox + (st.col() + 0.5) * cs, oy + (st.row() + 0.5) * cs, cs, t);
 
-            if (hint != null) {
-                drawHint(g, ox + (hint.col() + 0.5) * cs, oy + (hint.row() + 0.5) * cs, cs, t);
-            }
+            double[] head = null;
+            if (hintRoute != null) head = drawHintTrail(g, ox, oy, cs, t, now);
 
             Cell ex = maze.exit();
             double pcx = ox + (ex.col() + 0.5) * cs, pcy = oy + (ex.row() + 0.5) * cs;
             drawPlanet(g, pcx, pcy, cs, t, game.won());
+
+            if (head != null) drawHintHead(g, head[0], head[1], cs, t, head[2], head[3]);
 
             for (int r = 0; r < rows; r++) {
                 for (int c = 0; c < cols; c++) {
@@ -396,19 +528,96 @@ public final class MazeApp extends JPanel {
             g.setStroke(old);
         }
 
-        private void drawHint(Graphics2D g, double cx, double cy, double cs, double t) {
-            double pulse = 0.5 + 0.5 * Math.sin(t * 5);
-            double glow = cs * (0.30 + 0.12 * pulse);
+        /** Titik di jalur halus pada jarak d (satuan sel) dari awal. */
+        private double[] routePoint(double d, double ox, double oy, double cs) {
+            d = Math.max(0, Math.min(hintTotal, d));
+            int lo = 0, hi = hintLen.length - 1;
+            while (hi - lo > 1) {
+                int mid = (lo + hi) >>> 1;
+                if (hintLen[mid] <= d) lo = mid; else hi = mid;
+            }
+            double span = hintLen[hi] - hintLen[lo];
+            double f = span <= 0 ? 0 : (d - hintLen[lo]) / span;
+            return new double[]{
+                ox + (hintX[lo] + (hintX[hi] - hintX[lo]) * f) * cs,
+                oy + (hintY[lo] + (hintY[hi] - hintY[lo]) * f) * cs};
+        }
+
+        /**
+         * Bola cahaya dengan ekor pendek (±2 petak) yang melesat sepanjang rute BFS.
+         * Mengembalikan {x, y, alpha, burst} untuk kepala bola, atau null bila sudah selesai.
+         */
+        private double[] drawHintTrail(Graphics2D g, double ox, double oy, double cs, double t, long now) {
+            long travel = hintTravelNs();
+            long el = now - hintStart;
+
+            // kapan mulai redup: setelah tiba + jeda, atau lebih cepat bila pemain bergerak
+            long fadeAt = hintStart + travel + HINT_HOLD_NS;
+            if (hintFadeStart != 0) fadeAt = Math.min(fadeAt, hintFadeStart);
+            double alpha = 1.0;
+            if (now > fadeAt) alpha = 1.0 - smooth((now - fadeAt) / (double) HINT_FADE_NS);
+            if (alpha <= 0.001) {
+                hintRoute = null;
+                return null;
+            }
+
+            // posisi kepala bola; berhenti saat tiba atau saat pemain bergerak
+            long stopAt = hintStart + travel;
+            if (hintFadeStart != 0) stopAt = Math.min(stopAt, hintFadeStart);
+            long moveEl = Math.min(el, stopAt - hintStart);
+            double prog = travel == 0 ? 1 : moveEl / (double) travel;
+            // ease-in-out: mulai pelan, melaju, lalu melambat saat mendekati planet
+            double eased = prog < 0.5 ? 4 * prog * prog * prog : 1 - Math.pow(-2 * prog + 2, 3) / 2;
+            double pos = eased * hintTotal;
+
+            // ekor: maksimal 2 petak, mengecil masuk ke bola setelah bola berhenti
+            double tailLen = Math.min(2.0, pos);
+            if (now > stopAt) tailLen *= 1 - smooth((now - stopAt) / 350_000_000.0);
+
+            if (tailLen > 0.02) {
+                int n = 90;
+                for (int i = 0; i < n; i++) {
+                    double k = i / (double) (n - 1);          // 0 = ujung ekor, 1 = dekat kepala
+                    double[] q = routePoint(pos - tailLen * (1 - k), ox, oy, cs);
+                    double rGlow = cs * (0.06 + 0.18 * k);
+                    int aGlow = (int) (70 * k * alpha);
+                    g.setPaint(new RadialGradientPaint(new Point2D.Double(q[0], q[1]), (float) rGlow,
+                            new float[]{0f, 1f}, new Color[]{new Color(255, 205, 60, aGlow), new Color(255, 190, 40, 0)}));
+                    g.fill(new Ellipse2D.Double(q[0] - rGlow, q[1] - rGlow, 2 * rGlow, 2 * rGlow));
+                    double rCore = cs * (0.015 + 0.06 * k);
+                    g.setColor(new Color(255, 245, 200, (int) (170 * k * alpha)));
+                    g.fill(new Ellipse2D.Double(q[0] - rCore, q[1] - rCore, 2 * rCore, 2 * rCore));
+                }
+            }
+
+            double[] head = routePoint(pos, ox, oy, cs);
+
+            // riak cahaya saat tiba di planet
+            double burst = 0;
+            if (el >= travel && (hintFadeStart == 0 || hintFadeStart >= hintStart + travel)) {
+                burst = Math.min(1.0, (el - travel) / 600_000_000.0);
+            }
+            return new double[]{head[0], head[1], alpha, burst};
+        }
+
+        private void drawHintHead(Graphics2D g, double cx, double cy, double cs, double t, double alpha, double burst) {
+            double pulse = 0.5 + 0.5 * Math.sin(t * 8);
+            double glow = cs * (0.34 + 0.08 * pulse);
             g.setPaint(new RadialGradientPaint(new Point2D.Double(cx, cy), (float) glow,
-                    new float[]{0f, 1f}, new Color[]{new Color(255, 200, 40, 200), new Color(255, 200, 40, 0)}));
+                    new float[]{0f, 1f}, new Color[]{new Color(255, 215, 70, (int) (220 * alpha)), new Color(255, 200, 40, 0)}));
             g.fill(new Ellipse2D.Double(cx - glow, cy - glow, 2 * glow, 2 * glow));
-            double r = cs * (0.10 + 0.03 * pulse);
-            g.setColor(new Color(255, 236, 150));
+            double r = cs * (0.08 + 0.02 * pulse);
+            g.setColor(new Color(255, 252, 230, (int) (255 * alpha)));
             g.fill(new Ellipse2D.Double(cx - r, cy - r, 2 * r, 2 * r));
-            g.setColor(new Color(255, 191, 0, 200));
-            g.setStroke(new BasicStroke(2f));
-            double rr = cs * (0.20 + 0.08 * pulse);
-            g.draw(new Ellipse2D.Double(cx - rr, cy - rr, 2 * rr, 2 * rr));
+
+            if (burst > 0 && burst < 1) {
+                double rr = cs * (0.25 + 0.55 * burst);
+                Stroke old = g.getStroke();
+                g.setStroke(new BasicStroke((float) Math.max(1.5, cs * 0.04 * (1 - burst))));
+                g.setColor(new Color(255, 225, 120, (int) (220 * (1 - burst) * alpha)));
+                g.draw(new Ellipse2D.Double(cx - rr, cy - rr, 2 * rr, 2 * rr));
+                g.setStroke(old);
+            }
         }
 
         private void drawPlanet(Graphics2D g, double cx, double cy, double cs, double t, boolean won) {
