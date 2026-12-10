@@ -5,13 +5,18 @@ import java.util.List;
 public final class GameState {
     private final Maze maze;
     private final PathFinder finder;
+    private final ScoreTracker tracker;
     private Cell player;
     private int moves;
 
     public GameState(Maze maze, PathFinder finder) {
         this.maze = maze;
         this.finder = finder;
+        this.tracker = new ScoreTracker(maze);
         reset();
+    }
+    public ScoreTracker tracker() { 
+        return tracker;
     }
 
     public Maze maze() { return maze; }
@@ -22,6 +27,7 @@ public final class GameState {
     public void reset() {
         player = maze.start();
         moves = 0;
+        if (tracker != null) tracker.reset();
     }
 
     /** Return true only when the move is applied. */
@@ -32,8 +38,12 @@ public final class GameState {
         if (!maze.neighbours(player).contains(destination)) return false;
         player = destination;
         moves++;
+        tracker.recordMove();
+        if (won()) {
+            tracker.finish(); // hentikan waktu saat mencapai E
+        }
         return true;
-    }
+    }   
 
     public List<Cell> route() { return finder.path(maze, player, maze.exit()); }
 }
