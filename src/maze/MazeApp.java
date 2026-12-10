@@ -1,3 +1,13 @@
+/**
+ * ES234317-Algorithm and Data Structures
+ * Semester Ganjil, 2026/2027
+ * Group Capstone Project
+ * Group #4
+ * 1 - 5026251011 - Muhammad Fauzy Setia Nugraha (MFauzyy-911)
+ * 2 - 5026251035 - I Made Agastya Dwiva Kriswana (agastyadwivak-cpu)
+ * 3 - 5026251179 - Jonathan J. S. Pamunsu (fleuryss)
+ */
+
 package maze;
 
 import java.awt.*;
@@ -32,26 +42,28 @@ public final class MazeApp extends JPanel {
 
     private final JLabel statusLabel = new JLabel("Bimbing pesawat menuju planet tujuan!", SwingConstants.CENTER);
 
-    private static final Color BG_DARK = new Color(8, 10, 24);
+    private static final Color BG_DARK = Theme.NIGHT;
     private static final Color PANEL_BG = new Color(18, 22, 44);
-    private static final Color TEXT_PRIMARY = new Color(220, 230, 242);
-    private static final Color TEXT_SECONDARY = new Color(160, 175, 205);
+    private static final Color TEXT_PRIMARY = Theme.IVORY;
+    private static final Color TEXT_SECONDARY = Theme.MUTED;
 
-    public MazeApp(GameState game) {
+    public MazeApp(GameState game) { this(null, game, new Ship(0, new Color(80, 130, 245))); }
+
+    private MazeApp(JFrame frame, GameState game, Ship ship) {
         super(new BorderLayout(16, 16));
         this.game = game;
         setBackground(BG_DARK);
         setBorder(new EmptyBorder(20, 20, 20, 20));
 
-        board = new SpaceBoard(game.maze());
+        board = new SpaceBoard(game, ship);
 
         JPanel headerBar = new JPanel(new BorderLayout(10, 10));
-        headerBar.setBackground(PANEL_BG);
+        headerBar.setOpaque(false);
         headerBar.setBorder(new EmptyBorder(12, 16, 12, 16));
 
-        JLabel titleLabel = new JLabel("🚀 MAZE ESCAPE", SwingConstants.LEFT);
-        titleLabel.setFont(new Font("SansSerif", Font.BOLD, 18));
-        titleLabel.setForeground(Color.WHITE);
+        JLabel titleLabel = new JLabel("MAZE ESCAPE", SwingConstants.LEFT);
+        titleLabel.setFont(new Font("Georgia", Font.PLAIN, 24));
+        titleLabel.setForeground(Theme.GOLD);
 
         JPanel movesCard = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         movesCard.setOpaque(false);
@@ -59,12 +71,12 @@ public final class MazeApp extends JPanel {
         movesTitle.setFont(new Font("SansSerif", Font.PLAIN, 14));
         movesTitle.setForeground(TEXT_SECONDARY);
         movesLabel.setFont(new Font("SansSerif", Font.BOLD, 18));
-        movesLabel.setForeground(new Color(0, 212, 255));
+        movesLabel.setForeground(Theme.GOLD);
         JLabel levelTitle = new JLabel("Level:");
         levelTitle.setFont(new Font("SansSerif", Font.PLAIN, 14));
         levelTitle.setForeground(TEXT_SECONDARY);
         levelLabel.setFont(new Font("SansSerif", Font.BOLD, 18));
-        levelLabel.setForeground(new Color(167, 139, 250));
+        levelLabel.setForeground(Theme.GOLD);
         movesCard.add(levelTitle);
         movesCard.add(levelLabel);
         movesCard.add(Box.createHorizontalStrut(10));
@@ -75,7 +87,7 @@ public final class MazeApp extends JPanel {
         headerBar.add(movesCard, BorderLayout.EAST);
 
         JPanel controlBar = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 8));
-        controlBar.setBackground(PANEL_BG);
+        controlBar.setOpaque(false);
         controlBar.setBorder(new EmptyBorder(8, 8, 8, 8));
 
         direction(controlBar, "▲ Atas", "UP", -1, 0);
@@ -88,7 +100,7 @@ public final class MazeApp extends JPanel {
         updateHintButton();
         controlBar.add(hintButton);
 
-        JButton reset = createStyledButton("🔄 Restart", new Color(239, 68, 68));
+        JButton reset = createStyledButton("Restart", new Color(239, 68, 68));
         reset.addActionListener(e -> {
             game.reset();
             board.reset();
@@ -98,12 +110,21 @@ public final class MazeApp extends JPanel {
         });
         controlBar.add(reset);
 
-        JButton next = createStyledButton("🌌 Level Baru", new Color(139, 92, 246));
+        JButton next = createStyledButton("Level Baru", new Color(139, 92, 246));
         next.addActionListener(e -> nextLevel());
         controlBar.add(next);
 
+        if (frame != null) {
+            JButton menu = createStyledButton("Menu utama", new Color(71, 85, 105));
+            menu.addActionListener(e -> {
+                if (ask(frame, "Keluar ke menu utama? Progres level akan hilang.", "Keluar", "Batal") == 0) showMenu(frame);
+            });
+            controlBar.add(menu);
+        }
+        for (Component b : controlBar.getComponents()) b.setFocusable(false);
+
         JPanel footerBar = new JPanel(new BorderLayout());
-        footerBar.setBackground(PANEL_BG);
+        footerBar.setOpaque(false);
         footerBar.setBorder(new EmptyBorder(10, 14, 10, 14));
         statusLabel.setFont(new Font("SansSerif", Font.BOLD, 14));
         statusLabel.setForeground(TEXT_PRIMARY);
@@ -118,26 +139,18 @@ public final class MazeApp extends JPanel {
         add(centerPanel, BorderLayout.CENTER);
         add(footerBar, BorderLayout.SOUTH);
 
-        draw("Gunakan tombol panah keyboard atau tombol UI untuk mencapai planet tujuan 🪐");
+        draw("Gunakan tombol panah keyboard atau tombol UI untuk mencapai planet tujuan ");
     }
 
-    private JButton createStyledButton(String text, Color bg) {
-        JButton btn = new JButton(text);
-        btn.setFont(new Font("SansSerif", Font.BOLD, 13));
-        btn.setBackground(bg);
-        btn.setForeground(Color.WHITE);
-        btn.setFocusPainted(false);
-        btn.setBorder(new EmptyBorder(8, 14, 8, 14));
-        btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        return btn;
-    }
+    private JButton createStyledButton(String text, Color unused) { return Theme.button(text); }
 
     private void direction(JPanel bar, String label, String key, int dr, int dc) {
         Action action = new AbstractAction(label) {
             public void actionPerformed(ActionEvent event) {
                 if (board.isAnimating()) return;
+                Sound.activity();
                 if (game.won()) {
-                    draw("🏆 Sudah mencapai planet tujuan! Tekan Restart untuk main lagi.");
+                    draw("Sudah mencapai planet tujuan! Tekan Restart untuk main lagi.");
                     return;
                 }
                 Cell before = game.player();
@@ -147,7 +160,12 @@ public final class MazeApp extends JPanel {
                     board.startMove(before, game.player(), dr, dc, () -> {
                         if (game.won()) {
                             Sound.win();
-                            draw("🎉 Selamat! Pesawatmu mendarat! " + game.tracker().summary() + " Tekan 🌌 Level Baru untuk lanjut.");
+                            draw("Selamat! Pesawatmu mendarat! " + game.tracker().summary() + " Tekan Level Baru untuk lanjut.");
+                            SwingUtilities.invokeLater(() -> {
+                                if (Theme.dialog(MazeApp.this, "Congrats!", Theme.label(
+                                        game.tracker().summary(), 15, Theme.IVORY, false),
+                                        "Level baru", "Tutup") == 0) nextLevel();
+                            });
                         }
                     });
                     Sound.step();
@@ -155,7 +173,7 @@ public final class MazeApp extends JPanel {
                 } else {
                     board.bump(dr, dc);
                     Sound.bump();
-                    draw("⚠️ Terhalang asteroid!");
+                    draw("Terhalang asteroid!");
                 }
             }
         };
@@ -171,29 +189,29 @@ public final class MazeApp extends JPanel {
     private void nextLevel() {
         if (board.isAnimating()) return;
         if (!game.won()) {
-            draw("🚀 Selesaikan level ini dulu sebelum pindah ke level baru!");
+            draw("Selesaikan level ini dulu sebelum pindah ke level baru!");
             return;
         }
         level++;
         game = new GameState(generator.generate(level), new BfsFinder());
-        board.setMaze(game.maze());
+        board.setGame(game);
         hintsLeft = MAX_HINTS;
         updateHintButton();
-        draw("🌌 Level " + level + "! Peta asteroid baru, temukan jalan ke planet tujuan.");
+        draw("Level " + level + "! Peta asteroid baru, temukan jalan ke planet tujuan.");
     }
 
     private void updateHintButton() {
-        hintButton.setText("💡 Hint (" + hintsLeft + ")");
+        hintButton.setText("Hint (" + hintsLeft + ")");
         hintButton.setBackground(hintsLeft > 0 ? new Color(245, 158, 11) : new Color(90, 90, 105));
     }
 
     private void showHint() {
         if (game.won()) {
-            draw("🏆 Sudah berada di planet tujuan.");
+            draw("Sudah berada di planet tujuan.");
             return;
         }
         if (hintsLeft <= 0) {
-            draw("🚫 Hint sudah habis! Tekan Restart untuk mengisi ulang.");
+            draw("Hint sudah habis! Tekan Restart untuk mengisi ulang.");
             return;
         }
         try {
@@ -208,8 +226,8 @@ public final class MazeApp extends JPanel {
             updateHintButton();
             Sound.hint();
             draw(hintsLeft > 0
-                    ? "✨ Ikuti cahaya emas menuju planet tujuan! (sisa hint: " + hintsLeft + ")"
-                    : "✨ Ikuti cahaya emas! Ini hint terakhirmu.");
+                    ? "Ikuti cahaya emas menuju planet tujuan! (sisa hint: " + hintsLeft + ")"
+                    : "Ikuti cahaya emas! Ini hint terakhirmu.");
         } catch (UnsupportedOperationException unfinished) {
             draw(unfinished.getMessage());
         }
@@ -223,26 +241,84 @@ public final class MazeApp extends JPanel {
         board.repaint();
     }
 
+    private static void showGuide(Component parent) {
+        Theme.dialog(parent, "Panduan penerbangan", Theme.label("""
+                <html><body style='width:380px'>
+                Bawa pesawatmu ke planet tujuan. Asteroid tidak bisa ditembus.<br><br>
+                <b style='color:#d6b87a'>1 Player</b><br>
+                Gerak dengan tombol panah. Ada 2 hint per level.<br><br>
+                <b style='color:#d6b87a'>Battle 2 Player</b><br>
+                Player 1: W A S D, hint tombol Q.<br>
+                Player 2: tombol panah, hint tombol /.<br>
+                Tiap pemain punya 2 hint.<br><br>
+                Pemenang adalah yang sampai dengan langkah paling sedikit.
+                Kalau sama, waktu tercepat menang.
+                </body></html>""", 14, Theme.IVORY, false), "Mengerti");
+    }
+
+    private static int ask(Component parent, String question, String... options) {
+        return Theme.dialog(parent, "Maze Escape",
+                Theme.label(question, 14, Theme.IVORY, false), options);
+    }
+
+    /** Menu utama: pilih mode, pesawat, lalu mulai. */
+    static void showMenu(JFrame frame) {
+        Sound.idle();
+        while (true) {
+            int mode = ask(frame, "Pilih mode permainan", "1 Player", "Battle 2 Player", "Panduan",
+                    frame.isVisible() ? "Kembali" : "Keluar");
+            if (mode == 2) { showGuide(frame); continue; }
+            if (mode < 0 || mode == 3) {
+                if (frame.isVisible()) return;
+                System.exit(0);
+            }
+            Ship p1 = Ship.choose(frame, mode == 0 ? "Pilih pesawat" : "Pesawat Player 1", 0);
+            if (p1 == null) continue;
+            JPanel panel;
+            if (mode == 0) {
+                panel = new MazeApp(frame, new GameState(new MazeGenerator().generate(1), new BfsFinder()), p1);
+            } else {
+                Ship p2 = Ship.choose(frame, "Pesawat Player 2", 1);
+                if (p2 == null) continue;
+                int time = ask(frame, "Batas waktu permainan", "60 detik", "120 detik", "180 detik");
+                if (time < 0) continue;
+                panel = new Battle(frame, p1, p2, 60 * (time + 1));
+            }
+            show(frame, panel);
+            return;
+        }
+    }
+
+    static void show(JFrame frame, JPanel panel) {
+        frame.setContentPane(panel);
+        frame.pack();
+        frame.setLocationRelativeTo(null);
+        frame.setVisible(true);
+    }
+
     public static void main(String[] args) {
         SwingUtilities.invokeLater(() -> {
             JFrame frame = new JFrame("Maze Escape | ES234317");
             frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-            Maze first = new MazeGenerator().generate(1);
-            frame.add(new MazeApp(new GameState(first, new BfsFinder())));
-            frame.pack();
-            frame.setLocationByPlatform(true);
-            frame.setVisible(true);
+            Sound.idle();
+            showGuide(null);
+            showMenu(frame);
         });
     }
+
+    @Override protected void paintComponent(Graphics g) { Theme.sky(g, getWidth(), getHeight()); }
 
     // ------------------------------------------------------------------
     //  Papan permainan: semua digambar manual (tanpa kotak / JLabel)
     // ------------------------------------------------------------------
-    private final class SpaceBoard extends JComponent {
+    static final class SpaceBoard extends JComponent {
         private static final long MOVE_NS = 420_000_000L;
         private static final long BUMP_NS = 180_000_000L;
 
         private Maze maze;
+        private GameState game;
+        private final Ship ship;
+        private final Timer timer = new Timer(16, e -> tick());
         private final long t0 = System.nanoTime();
 
         private final double[][] stars = new double[160][4];
@@ -268,11 +344,13 @@ public final class MazeApp extends JPanel {
         private long bumpStart;
         private int bumpDr, bumpDc;
 
-        SpaceBoard(Maze maze) {
-            this.maze = maze;
+        SpaceBoard(GameState game, Ship ship) {
+            this.game = game;
+            this.ship = ship;
+            this.maze = game.maze();
             setOpaque(true);
             // ukuran papan tetap; ukuran sel menyesuaikan besar peta tiap level
-            setPreferredSize(new Dimension(840, 660));
+            setPreferredSize(new Dimension(760, 560));
 
             for (double[] s : stars) {
                 s[0] = rnd.nextDouble();
@@ -283,10 +361,13 @@ public final class MazeApp extends JPanel {
 
             buildRocks();
 
-            Timer timer = new Timer(16, e -> tick());
             timer.setCoalesce(true);
-            timer.start();
         }
+
+        @Override public void addNotify() { super.addNotify(); timer.start(); }
+        @Override public void removeNotify() { timer.stop(); super.removeNotify(); }
+
+        void setGame(GameState g) { game = g; setMaze(g.maze()); }
 
         boolean isAnimating() { return animating; }
 
@@ -472,10 +553,10 @@ public final class MazeApp extends JPanel {
                 drawPortal(g, tx, ty, cs * 0.46, trap(p, 0.35, 0.55, 0.8, 1.0), t);
                 if (p < 0.45) {
                     double k = smooth(p / 0.45);
-                    drawShip(g, fx, fy, size * (1 - k), heading + k * Math.PI * 3, t);
+                    drawShip(g, fx, fy, size * (1 - k), heading + k * Math.PI * 3, t, ship);
                 } else if (p >= 0.5) {
                     double k = smooth((p - 0.5) / 0.5);
-                    drawShip(g, tx, ty, size * k, heading - (1 - k) * Math.PI * 3, t);
+                    drawShip(g, tx, ty, size * k, heading - (1 - k) * Math.PI * 3, t, ship);
                 }
             } else {
                 Cell pl = game.player();
@@ -483,7 +564,7 @@ public final class MazeApp extends JPanel {
                 if (game.won()) {
                     double a = t * 1.8;
                     drawShip(g, cx + Math.cos(a) * cs * 0.42, cy + Math.sin(a) * cs * 0.42,
-                             size * 0.7, a + Math.PI, t);
+                             size * 0.7, a + Math.PI, t, ship);
                 } else {
                     double bx = 0, by = 0;
                     double q = (now - bumpStart) / (double) BUMP_NS;
@@ -493,7 +574,7 @@ public final class MazeApp extends JPanel {
                         by = bumpDr * off;
                     }
                     double bob = Math.sin(t * 2.2) * cs * 0.012;
-                    drawShip(g, cx + bx, cy + by + bob, size, heading, t);
+                    drawShip(g, cx + bx, cy + by + bob, size, heading, t, ship);
                 }
             }
             g.dispose();
@@ -715,7 +796,7 @@ public final class MazeApp extends JPanel {
             g2.dispose();
         }
 
-        private void drawShip(Graphics2D g, double cx, double cy, double size, double angle, double t) {
+        static void drawShip(Graphics2D g, double cx, double cy, double size, double angle, double t, Ship ship) {
             if (size < 0.5) return;
             Graphics2D g2 = (Graphics2D) g.create();
             g2.translate(cx, cy);
@@ -735,6 +816,31 @@ public final class MazeApp extends JPanel {
                     0f, (float) (0.45 + flick), new Color(255, 90, 0, 0)));
             g2.fill(flame);
 
+            if (ship.shape() == 2) {   // UFO: piring + kubah
+                g2.setColor(ship.color());
+                g2.fill(new Ellipse2D.Double(-0.85, -0.25, 1.7, 0.7));
+                g2.setColor(new Color(190, 250, 255));
+                g2.fill(new Ellipse2D.Double(-0.38, -0.55, 0.76, 0.65));
+                g2.setColor(Color.WHITE);
+                for (int i = -2; i <= 2; i++) g2.fill(new Ellipse2D.Double(i * 0.3 - 0.07, 0.16, 0.14, 0.14));
+                g2.dispose();
+                return;
+            }
+            if (ship.shape() == 1) {   // jet delta
+                Path2D delta = new Path2D.Double();
+                delta.moveTo(0, -0.95);
+                delta.lineTo(0.85, 0.65);
+                delta.lineTo(0, 0.35);
+                delta.lineTo(-0.85, 0.65);
+                delta.closePath();
+                g2.setColor(ship.color());
+                g2.fill(delta);
+                g2.setColor(Color.WHITE);
+                g2.fill(new Ellipse2D.Double(-0.11, -0.45, 0.22, 0.45));
+                g2.dispose();
+                return;
+            }
+
             Path2D wing = new Path2D.Double();
             wing.moveTo(0.22, 0.0);
             wing.lineTo(0.78, 0.58);
@@ -742,7 +848,7 @@ public final class MazeApp extends JPanel {
             wing.lineTo(0.22, 0.45);
             wing.closePath();
             for (int side = 0; side < 2; side++) {
-                g2.setPaint(new GradientPaint(0.2f, 0f, new Color(80, 130, 245), 0.8f, 0.7f, new Color(35, 60, 150)));
+                g2.setPaint(new GradientPaint(0.2f, 0f, ship.color(), 0.8f, 0.7f, ship.color().darker().darker()));
                 g2.fill(wing);
                 g2.setColor(new Color(10, 20, 60));
                 g2.setStroke(new BasicStroke(0.04f));
