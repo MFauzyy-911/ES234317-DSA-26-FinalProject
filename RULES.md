@@ -89,7 +89,7 @@ git rm -r --cached out/ .idea/ .vscode/
 Sebelum membuat Pull Request, pastikan kode bisa di-compile tanpa error dan lulus milestone sampai bagianmu:
 
 ```bash
-javac --release 17 -d out "@sources.txt"
+javac -encoding UTF-8 --release 17 -d out "@sources.txt"
 java -cp out maze.Checks milestones
 ```
 
@@ -134,9 +134,9 @@ Agar penilaian "Team delivery" aman, siapkan hal berikut sebelum batas waktu:
 
 ### Log kontribusi
 
-| Anggota    | Task / bagian                     | Test yang menjaga bagian ini | Catatan |
-| ---------- | --------------------------------- | ---------------------------- | ------- |
-| _(nama 1)_ | Task A, `Maze.neighbours`         |                              |         |
-| _(nama 2)_ | Task B, `GameState.move`          |                              |         |
-| _(nama 3)_ | Task C, `BfsFinder.path`          |                              |         |
-| Semua      | Task D, fitur tambahan + playtest |                              |         |
+| Anggota                         | Task / bagian                     | Test yang menjaga bagian ini                                                | Catatan                                                 |
+| ------------------------------- | --------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------- |
+| _Jonathan J. S. Pamunsu_        | Task A, `Maze.neighbours`         | `neighbourModel()`, cek "A: neighbours"                                     | Sudut, dinding, luar batas, urutan arah, jalur dua arah |
+| _Muhammad Fauzy Setia Nugraha_  | Task B, `GameState.move`          | `movementCases()`, cek "B: wall leaves state unchanged" dan "B: legal move" | Dinding, diagonal, lompat, menang, restart              |
+| _I Made Agastya Dwiva Kriswana_ | Task C, `BfsFinder.path`          | cek "C: four-step detour" di `main()`                                       | Jalur terpendek memutari dinding                        |
+| Semua                           | Task D, fitur tambahan + playtest | Playtest manual (belum ada test otomatis)                                   | Battle, hint, pilih pesawat, suara, pop-up              |
